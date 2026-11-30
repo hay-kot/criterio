@@ -403,27 +403,27 @@ Time per operation (lower is better):
 
 | Scenario | criterio | validator | manual | criterio vs validator |
 |---|---:|---:|---:|---:|
-| Email, valid | **199 ns** | 506 ns | 168 ns | 2.5x faster |
-| Email, invalid | **166 ns** | 242 ns | 148 ns | 1.5x faster |
-| User, valid | **190 ns** | 528 ns | 106 ns | 2.8x faster |
-| User, invalid | **1.01 µs** | 536 ns | 7.4 ns | 1.9x slower |
-| Order, valid | **966 ns** | 3.33 µs | 636 ns | 3.4x faster |
-| Order, invalid | **1.80 µs** | 3.07 µs | 24.7 ns | 1.7x faster |
-| Slice, valid | **16.8 ns** | 313 ns | 3.0 ns | 18.6x faster |
-| User, parallel | **93.8 ns** | 543 ns | 69.4 ns | 5.8x faster |
+| Email, valid | **170 ns** | 411 ns | 163 ns | 2.4x faster |
+| Email, invalid | **279 ns** | 414 ns | 163 ns | 1.5x faster |
+| User, valid | **186 ns** | 620 ns | 105 ns | 3.3x faster |
+| User, invalid | **372 ns** | 456 ns | 7.1 ns | 1.2x faster |
+| Order, valid | **386 ns** | 1.17 µs | 264 ns | 3.0x faster |
+| Order, invalid | **988 ns** | 992 ns | 9.2 ns | 1.0x faster |
+| Slice, valid | **16.2 ns** | 288 ns | 1.7 ns | 17.8x faster |
+| User, parallel | **53.7 ns** | 213 ns | 55.0 ns | 4.0x faster |
 
 Memory per operation, as bytes / allocations:
 
 | Scenario | criterio | validator | manual |
 |---|---:|---:|---:|
-| Email, valid | **0 B / 0** | 89 B / 5 | 0 B / 0 |
+| Email, valid | **0 B / 0** | 88 B / 5 | 0 B / 0 |
 | Email, invalid | **56 B / 2** | 328 B / 12 | 16 B / 1 |
 | User, valid | **0 B / 0** | 137 B / 6 | 88 B / 5 |
 | User, invalid | **398 B / 13** | 800 B / 20 | 16 B / 1 |
 | Order, valid | **0 B / 0** | 374 B / 13 | 88 B / 5 |
-| Order, invalid | **2229 B / 42** | 2298 B / 34 | 16 B / 1 |
+| Order, invalid | **2225 B / 42** | 2298 B / 34 | 16 B / 1 |
 | Slice, valid | **0 B / 0** | 184 B / 12 | 0 B / 0 |
-| User, parallel | **0 B / 0** | 146 B / 6 | 88 B / 5 |
+| User, parallel | **0 B / 0** | 148 B / 6 | 88 B / 5 |
 
 <!-- BENCHMARK_END -->
 
