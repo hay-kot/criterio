@@ -136,6 +136,16 @@ criterio.ValidateSlice("emails", emails, criterio.StrEmail)
 // Error: "emails[1]: must be a valid email address"
 ```
 
+`SliceEach`, `MapKeys` and `MapValues` work as validators inside `Run`. They check every element and report each failure at its own path, with map keys in sorted order:
+
+```go
+criterio.Run("tags", tags, criterio.SliceLenMax[string](20), criterio.SliceEach(criterio.StrMax(50)))
+// Error: "tags[3]: must be no more than 50 characters"
+
+criterio.Run("scales", scales, criterio.MapValues[uuid.UUID](criterio.Positive[float64]()))
+// Error: "scales[0b8e...]: must be positive"
+```
+
 ### Map Validation
 
 ```go

@@ -12,7 +12,7 @@ var ErrMapEmpty = errors.New("must not be empty")
 func MapLenMin[K comparable, V any](min int) Validator[map[K]V] {
 	return func(val map[K]V) error {
 		if len(val) < min {
-			return fmt.Errorf("must have at least %d entries", min)
+			return fmt.Errorf("must have at least %d %s", min, plural(min, "entry", "entries"))
 		}
 		return nil
 	}
@@ -22,7 +22,7 @@ func MapLenMin[K comparable, V any](min int) Validator[map[K]V] {
 func MapLenMax[K comparable, V any](max int) Validator[map[K]V] {
 	return func(val map[K]V) error {
 		if len(val) > max {
-			return fmt.Errorf("must have at most %d entries", max)
+			return fmt.Errorf("must have at most %d %s", max, plural(max, "entry", "entries"))
 		}
 		return nil
 	}
@@ -50,29 +50,41 @@ func MapNotEmpty[K comparable, V any]() Validator[map[K]V] {
 }
 
 // MapKeys returns a validator that applies a validator to each key in a map.
-// Note: Map iteration order is non-deterministic in Go. When multiple keys fail
-// validation, the error returned may vary between runs.
+// It checks every key and returns a FieldErrors with one entry per failure,
+// keyed and ordered like [ValidateMap]. The message starts with "key" so it
+// reads apart from a value failure at the same path
+// ("labels[Bad]: key must be lowercase").
 func MapKeys[K comparable, V any](validator Validator[K]) Validator[map[K]V] {
 	return func(val map[K]V) error {
-		for k := range val {
+		return keyedErrors(mapFailures(val, func(k K, _ V) error {
 			if err := validator(k); err != nil {
-				return fmt.Errorf("key %v: %w", k, err)
+				return &keyError{err: err}
 			}
-		}
-		return nil
+			return nil
+		}))
 	}
 }
 
-// MapValues returns a validator that applies a validator to each value in a map.
-// Note: Map iteration order is non-deterministic in Go. When multiple values fail
-// validation, the error returned may vary between runs.
+// keyError marks a MapKeys failure. It is its own type, not fmt.Errorf, so
+// errors.Is still reaches err and the "key " prefix survives path flattening.
+type keyError struct{ err error }
+
+func (e *keyError) Error() string { return "key " + e.err.Error() }
+func (e *keyError) Unwrap() error { return e.err }
+
+// MapValues returns a validator that applies a validator to each value in a
+// map. It checks every value and returns a FieldErrors with one entry per
+// failure, keyed and ordered like [ValidateMap] ("scales[2]: must be positive").
 func MapValues[K comparable, V any](validator Validator[V]) Validator[map[K]V] {
 	return func(val map[K]V) error {
-		for k, v := range val {
-			if err := validator(v); err != nil {
-				return fmt.Errorf("value at key %v: %w", k, err)
-			}
-		}
-		return nil
+		return keyedErrors(mapFailures(val, func(_ K, v V) error { return validator(v) }))
 	}
+}
+
+func keyedErrors(failures []keyFailure) error {
+	var errs FieldErrorsBuilder
+	for _, f := range failures {
+		errs = appendPrefixed(errs, "["+f.key+"]", f.err)
+	}
+	return errs.ToError()
 }
