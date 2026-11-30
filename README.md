@@ -18,6 +18,10 @@ type Validator[T any] func(val T) error
 
 Validators return `nil` on success or an error describing the failure.
 
+Validators with no arguments come in two forms. Some are values you pass as-is, such as `StrEmail` and `Required[string]`. Others are constructors you call to get the validator, such as `Positive[int]()`, `SliceNotEmpty[string]()` and `TimeFuture()`. The tables below show each one with `()` when it is a constructor.
+
+Runnable examples live in [`example_test.go`](example_test.go) and on [pkg.go.dev](https://pkg.go.dev/github.com/hay-kot/criterio).
+
 ## API Overview
 
 ### Running Validators
@@ -127,9 +131,9 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 | `Min(n)`             | Value >= n                 |
 | `Max(n)`             | Value <= n                 |
 | `Between(low, high)` | Value in range [low, high] |
-| `Positive`           | Value > 0                  |
-| `Negative`           | Value < 0                  |
-| `NonZero`            | Value != 0                 |
+| `Positive[T]()`      | Value > 0                  |
+| `Negative[T]()`      | Value < 0                  |
+| `NonZero[T]()`       | Value != 0                 |
 | `MultipleOf(n)`      | Value divisible by n       |
 
 ### Strings
@@ -159,18 +163,18 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 
 | Validator                    | Description                     |
 | ---------------------------- | ------------------------------- |
-| `SliceNotEmpty`              | At least one element            |
+| `SliceNotEmpty[T]()`         | At least one element            |
 | `SliceLenMin(n)`             | At least n elements             |
 | `SliceLenMax(n)`             | At most n elements              |
 | `SliceLenBetween(low, high)` | Length in range [low, high]     |
-| `SliceUnique`                | All elements are unique         |
+| `SliceUnique[T]()`           | All elements are unique         |
 | `SliceEach(v)`               | Apply validator to each element |
 
 ### Maps
 
 | Validator                  | Description                      |
 | -------------------------- | -------------------------------- |
-| `MapNotEmpty`              | At least one entry               |
+| `MapNotEmpty[K, V]()`      | At least one entry               |
 | `MapLenMin(n)`             | At least n entries               |
 | `MapLenMax(n)`             | At most n entries                |
 | `MapLenBetween(low, high)` | Entry count in range [low, high] |
@@ -193,8 +197,8 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 
 | Validator                 | Description                |
 | ------------------------- | -------------------------- |
-| `TimeFuture`              | Time is in the future      |
-| `TimePast`                | Time is in the past        |
+| `TimeFuture()`            | Time is in the future      |
+| `TimePast()`              | Time is in the past        |
 | `TimeAfter(t)`            | Time is after t            |
 | `TimeBefore(t)`           | Time is before t           |
 | `TimeBetween(start, end)` | Time in range [start, end] |
@@ -251,7 +255,8 @@ emails[1]: must be a valid email address
 
 ```go
 if err := user.Validate(); err != nil {
-    if fieldErrs, ok := err.(criterio.FieldErrors); ok {
+    var fieldErrs criterio.FieldErrors
+    if errors.As(err, &fieldErrs) {
         for _, fe := range fieldErrs {
             fmt.Printf("%s: %s\n", fe.Field, fe.Err.Error())
         }
@@ -286,7 +291,7 @@ func init() {
 
 Comparison against manual validation and [go-playground/validator](https://github.com/go-playground/validator).
 
-Run `task bench:readme` to regenerate.
+Run `task bench:readme` to regenerate. The benchmarks are a separate module and need Go 1.26+, because the current go-playground/validator does. The library itself still needs only Go 1.23.
 
 **Key takeaways:**
 
