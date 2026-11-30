@@ -67,8 +67,7 @@ func SliceUnique[T comparable]() Validator[[]T] {
 	}
 }
 
-// SliceEach returns a validator that checks every element and reports failures
-// at their index ("tags[1]: is required").
+// SliceEach returns a validator that checks every element in a slice.
 func SliceEach[T any](validator Validator[T]) Validator[[]T] {
 	return func(val []T) error {
 		var errs FieldErrorsBuilder

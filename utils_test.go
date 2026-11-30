@@ -332,7 +332,6 @@ func TestNest(t *testing.T) {
 	})
 
 	t.Run("handles triple nesting", func(t *testing.T) {
-		// Simulate: company.office.address.street
 		innerErr := Run("street", "", StrNotEmpty)
 		level1 := Nest("address", innerErr)
 		level2 := Nest("office", level1)
@@ -346,7 +345,6 @@ func TestNest(t *testing.T) {
 	})
 
 	t.Run("handles deeply nested struct pattern", func(t *testing.T) {
-		// Simulates nested Validate() calls with multiple fields
 		addressErr := ValidateStruct(
 			Run("street", "", StrNotEmpty),
 			Run("zip", "abc", StrNumeric),

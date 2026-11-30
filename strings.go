@@ -29,8 +29,7 @@ var (
 	ErrStrUppercase    = errors.New("must be uppercase")
 )
 
-// Patterns used by the string validators. Replacing one changes validation
-// globally and is not synchronized, so do it only during program init.
+// Patterns used by the string validators. Replace them only during init.
 var (
 	EmailRegex        = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	UUIDRegex         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -41,8 +40,7 @@ var (
 	HexColorRegex     = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 )
 
-// StrNotEmpty rejects empty and whitespace-only strings. Use Required[string]
-// to reject only "".
+// StrNotEmpty rejects empty and whitespace-only strings.
 func StrNotEmpty(val string) error {
 	if strings.TrimSpace(val) == "" {
 		return ErrStrEmpty
@@ -70,7 +68,7 @@ func StrMax(max int) Validator[string] {
 	}
 }
 
-// StrBetween returns a validator that checks if a string has between low and high characters (runes), inclusive.
+// StrBetween returns a validator that checks if a string has between low and high runes (inclusive).
 func StrBetween(low, high int) Validator[string] {
 	return func(val string) error {
 		length := utf8.RuneCountInString(val)
@@ -99,7 +97,7 @@ func StrEmail(val string) error {
 	return nil
 }
 
-// StrOneOf is [OneOf] for strings. Panics if allowed is empty.
+// StrOneOf is [OneOf] for strings.
 func StrOneOf(allowed ...string) Validator[string] {
 	if len(allowed) == 0 {
 		panic("StrOneOf: at least one allowed value is required")
@@ -135,8 +133,7 @@ func StrURL(val string) error {
 	return nil
 }
 
-// StrHTTPURL validates that a string is an absolute URL with an http or https
-// scheme and a host.
+// StrHTTPURL validates that a string is an absolute http or https URL.
 func StrHTTPURL(val string) error {
 	u, err := url.Parse(val)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
@@ -145,8 +142,7 @@ func StrHTTPURL(val string) error {
 	return nil
 }
 
-// StrHexColor validates that a string is a CSS hex color: "#" followed by 3,
-// 4, 6 or 8 hex digits.
+// StrHexColor validates that a string is a CSS hex color such as "#fff".
 func StrHexColor(val string) error {
 	if !HexColorRegex.MatchString(val) {
 		return ErrStrHexColor
@@ -154,9 +150,7 @@ func StrHexColor(val string) error {
 	return nil
 }
 
-// StrTimeFormat returns a validator that checks if a string parses with
-// time.Parse and layout. The error shows the Go layout (such as 2006-01-02),
-// so use [WithMessage] when end users read it.
+// StrTimeFormat returns a validator that checks if a string parses with layout.
 func StrTimeFormat(layout string) Validator[string] {
 	errFormat := fmt.Errorf("must be a time in the format %s", layout)
 	return func(val string) error {
@@ -167,10 +161,8 @@ func StrTimeFormat(layout string) Validator[string] {
 	}
 }
 
-// StrTimezone validates that a string is an IANA time zone name such as
-// "America/Chicago". "" and "Local" are rejected even though
-// time.LoadLocation accepts them. Lookups use the host's zoneinfo unless
-// time/tzdata is imported, so case sensitivity follows the host filesystem.
+// StrTimezone validates that a string is an IANA time zone name.
+// "" and "Local" are rejected.
 func StrTimezone(val string) error {
 	if val == "" || strings.EqualFold(val, "local") {
 		return ErrStrTimezone

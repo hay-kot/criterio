@@ -7,10 +7,7 @@ import (
 	"strings"
 )
 
-// OneOf returns a validator that checks if a value is one of allowed. The
-// error lists the allowed values when there are at most 10, printed with
-// fmt.Sprint, so use [WithMessage] for secrets or pointers.
-// Panics if allowed is empty.
+// OneOf returns a validator that checks if a value is one of allowed.
 func OneOf[T comparable](allowed ...T) Validator[T] {
 	if len(allowed) == 0 {
 		panic("OneOf: at least one allowed value is required")
@@ -37,8 +34,6 @@ func OneOf[T comparable](allowed ...T) Validator[T] {
 	}
 }
 
-// maxListedOneOf caps the list in OneOf errors; a longer list would bloat
-// every error.
 const maxListedOneOf = 10
 
 func errNotOneOf[T any](allowed []T) error {
@@ -52,8 +47,7 @@ func errNotOneOf[T any](allowed []T) error {
 	return errors.New("must be one of: " + strings.Join(names, ", "))
 }
 
-// Equal returns a validator that checks if a value equals want. The error
-// includes want, so use [WithMessage] when want is secret or a pointer.
+// Equal returns a validator that checks if a value equals want.
 func Equal[T comparable](want T) Validator[T] {
 	format := "must be %v"
 	if _, ok := any(want).(string); ok {

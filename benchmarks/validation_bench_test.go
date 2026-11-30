@@ -10,10 +10,6 @@ import (
 	"github.com/hay-kot/criterio"
 )
 
-// ============================================================================
-// Test Data Structures
-// ============================================================================
-
 type User struct {
 	Name  string `validate:"required,min=2,max=100"`
 	Email string `validate:"required,email"`
@@ -33,10 +29,6 @@ type Order struct {
 	Shipping Address  `validate:"required"`
 	Items    []string `validate:"required,min=1,dive,required,min=1"`
 }
-
-// ============================================================================
-// Test Data
-// ============================================================================
 
 var validUser = User{
 	Name:  "John Doe",
@@ -70,10 +62,6 @@ var invalidOrder = Order{
 	Shipping: Address{},
 	Items:    []string{},
 }
-
-// ============================================================================
-// Manual Validation
-// ============================================================================
 
 var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
 var uuidRegex = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -165,15 +153,7 @@ func validateOrderManual(o Order) error {
 	return nil
 }
 
-// ============================================================================
-// go-playground/validator Setup
-// ============================================================================
-
 var playgroundValidator = validator.New()
-
-// ============================================================================
-// Criterio Validators
-// ============================================================================
 
 func validateEmailCriterio(email string) error {
 	return criterio.Run("email", email,
@@ -236,10 +216,6 @@ func validateOrderCriterio(o Order) error {
 	)
 }
 
-// ============================================================================
-// Benchmarks: Simple Email Validation
-// ============================================================================
-
 func BenchmarkEmail_Manual_Valid(b *testing.B) {
 	email := "john@example.com"
 	b.ResetTimer()
@@ -288,10 +264,6 @@ func BenchmarkEmail_Criterio_Invalid(b *testing.B) {
 	}
 }
 
-// ============================================================================
-// Benchmarks: Simple Struct Validation (User)
-// ============================================================================
-
 func BenchmarkUser_Manual_Valid(b *testing.B) {
 	b.ResetTimer()
 	for b.Loop() {
@@ -333,10 +305,6 @@ func BenchmarkUser_Criterio_Invalid(b *testing.B) {
 		_ = validateUserCriterio(invalidUser)
 	}
 }
-
-// ============================================================================
-// Benchmarks: Nested Struct Validation (Order)
-// ============================================================================
 
 func BenchmarkOrder_Manual_Valid(b *testing.B) {
 	b.ResetTimer()
@@ -380,10 +348,6 @@ func BenchmarkOrder_Criterio_Invalid(b *testing.B) {
 	}
 }
 
-// ============================================================================
-// Benchmarks: Slice Validation
-// ============================================================================
-
 func BenchmarkSlice_Manual_Valid(b *testing.B) {
 	items := []string{"item1", "item2", "item3", "item4", "item5"}
 	b.ResetTimer()
@@ -414,10 +378,6 @@ func BenchmarkSlice_Criterio_Valid(b *testing.B) {
 		)
 	}
 }
-
-// ============================================================================
-// Benchmarks: Parallel Execution (measures contention)
-// ============================================================================
 
 func BenchmarkUser_Manual_Parallel(b *testing.B) {
 	b.RunParallel(func(pb *testing.PB) {

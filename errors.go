@@ -5,13 +5,13 @@ import (
 	"strings"
 )
 
-// FieldError represents a validation error for a specific field.
+// FieldError is a validation error for one field.
 type FieldError struct {
 	Field string
 	Err   error
 }
 
-// Error returns the error message for this field error.
+// Error returns "field: message", or just the message when Field is empty.
 func (e FieldError) Error() string {
 	if e.Field == "" {
 		return e.Err.Error()
@@ -19,21 +19,20 @@ func (e FieldError) Error() string {
 	return e.Field + ": " + e.Err.Error()
 }
 
-// Unwrap returns the underlying error for use with errors.Is and errors.As.
+// Unwrap returns Err.
 func (e FieldError) Unwrap() error {
 	return e.Err
 }
 
-// FieldErrorsBuilder collects field errors. It does not implement error, so it
-// cannot be returned by accident without calling ToError.
+// FieldErrorsBuilder collects field errors. Call ToError to get an error.
 type FieldErrorsBuilder []FieldError
 
-// Append returns b with err added under field.
+// Append adds err under field.
 func (b FieldErrorsBuilder) Append(field string, err error) FieldErrorsBuilder {
 	return append(b, FieldError{Field: field, Err: err})
 }
 
-// ToError returns b as a FieldErrors, or nil when b is empty.
+// ToError returns nil when b is empty.
 func (b FieldErrorsBuilder) ToError() error {
 	if len(b) == 0 {
 		return nil
@@ -41,7 +40,7 @@ func (b FieldErrorsBuilder) ToError() error {
 	return FieldErrors(b)
 }
 
-// FieldErrors is a list of field errors that implements error.
+// FieldErrors is a list of field errors.
 type FieldErrors []FieldError
 
 // Error joins all field errors into one message.
@@ -74,8 +73,6 @@ func (e FieldErrors) Unwrap() []error {
 	return errs
 }
 
-// asFieldErrors stops at a WithMessage error, so a custom message stays one
-// error at the parent path and hides the field errors it replaced.
 func asFieldErrors(err error) (FieldErrors, bool) {
 	for err != nil {
 		// A type switch, not errors.As: errors.As would look past a

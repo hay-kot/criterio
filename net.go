@@ -18,8 +18,7 @@ var (
 	ErrNetPort     = errors.New("must be a valid port number (1-65535)")
 )
 
-// Patterns used by the network validators. Replacing one changes validation
-// globally and is not synchronized, so do it only during program init.
+// Patterns used by the network validators. Replace them only during init.
 var (
 	HostnameRegex = regexp.MustCompile(`^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$`)
 )
