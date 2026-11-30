@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Errors returned by the duration validators. Match them with errors.Is.
+// ErrDurPositive is returned by [DurPositive].
 var ErrDurPositive = errors.New("must be positive")
 
 // DurMin returns a validator that checks if a duration is at least min.
@@ -39,7 +39,7 @@ func DurBetween(low, high time.Duration) Validator[time.Duration] {
 	}
 }
 
-// DurPositive validates that a duration is positive (greater than zero).
+// DurPositive validates that a duration is greater than zero.
 func DurPositive(val time.Duration) error {
 	if val <= 0 {
 		return ErrDurPositive

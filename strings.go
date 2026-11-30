@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Errors returned by the string validators. Match them with errors.Is.
+// Errors returned by the string validators.
 var (
 	ErrStrEmpty        = errors.New("cannot be empty")
 	ErrStrPattern      = errors.New("does not match required pattern")
@@ -29,12 +29,8 @@ var (
 	ErrStrUppercase    = errors.New("must be uppercase")
 )
 
-// Default regex patterns used by string validators.
-// These can be modified to change validation behavior globally.
-//
-// WARNING: Modifying these affects all validations application-wide.
-// Concurrent modification is not thread-safe. If you need to customize
-// patterns, do so at program initialization before any validation occurs.
+// Patterns used by the string validators. Replacing one changes validation
+// globally and is not synchronized, so do it only during program init.
 var (
 	EmailRegex        = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	UUIDRegex         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -45,9 +41,8 @@ var (
 	HexColorRegex     = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 )
 
-// StrNotEmpty validates that a string is not empty or whitespace-only.
-// Note: This trims whitespace before checking, so "   " is considered empty.
-// Use Required[string]() if you only want to reject the zero value "".
+// StrNotEmpty rejects empty and whitespace-only strings. Use Required[string]
+// to reject only "".
 func StrNotEmpty(val string) error {
 	if strings.TrimSpace(val) == "" {
 		return ErrStrEmpty
@@ -75,8 +70,7 @@ func StrMax(max int) Validator[string] {
 	}
 }
 
-// StrBetween returns a validator that checks if a string length is between low and high (inclusive).
-// Counts characters (runes), not bytes.
+// StrBetween returns a validator that checks if a string has between low and high characters (runes), inclusive.
 func StrBetween(low, high int) Validator[string] {
 	return func(val string) error {
 		length := utf8.RuneCountInString(val)
@@ -98,7 +92,6 @@ func StrMatches(re *regexp.Regexp) Validator[string] {
 }
 
 // StrEmail validates that a string is a valid email address.
-// Uses EmailRegex which can be modified to change validation globally.
 func StrEmail(val string) error {
 	if !EmailRegex.MatchString(val) {
 		return ErrStrEmail
@@ -106,16 +99,12 @@ func StrEmail(val string) error {
 	return nil
 }
 
-// StrOneOf returns a validator that checks if a string is one of the allowed values.
-// Automatically uses slice iteration for small sets (≤10) and map lookup for larger sets.
-// The error lists the allowed values for sets of at most 10, like [OneOf].
-// Panics if no allowed values are provided.
+// StrOneOf is [OneOf] for strings. Panics if allowed is empty.
 func StrOneOf(allowed ...string) Validator[string] {
 	if len(allowed) == 0 {
 		panic("StrOneOf: at least one allowed value is required")
 	}
 	errNotAllowed := errNotOneOf(allowed)
-	// Use slice iteration for small sets (faster due to cache locality)
 	if len(allowed) <= 10 {
 		return func(val string) error {
 			if slices.Contains(allowed, val) {
@@ -125,7 +114,6 @@ func StrOneOf(allowed ...string) Validator[string] {
 		}
 	}
 
-	// Use map lookup for larger sets (O(1) lookup)
 	allowedSet := make(map[string]struct{}, len(allowed))
 	for _, a := range allowed {
 		allowedSet[a] = struct{}{}
@@ -138,8 +126,7 @@ func StrOneOf(allowed ...string) Validator[string] {
 	}
 }
 
-// StrURL validates that a string is a valid URL.
-// Validates that the string can be parsed as a URL with a scheme and host.
+// StrURL validates that a string parses as a URL with a scheme and host.
 func StrURL(val string) error {
 	u, err := url.Parse(val)
 	if err != nil || u.Scheme == "" || u.Host == "" {
@@ -159,8 +146,7 @@ func StrHTTPURL(val string) error {
 }
 
 // StrHexColor validates that a string is a CSS hex color: "#" followed by 3,
-// 4, 6 or 8 hex digits. Uses HexColorRegex which can be modified to change
-// validation globally.
+// 4, 6 or 8 hex digits.
 func StrHexColor(val string) error {
 	if !HexColorRegex.MatchString(val) {
 		return ErrStrHexColor
@@ -169,9 +155,8 @@ func StrHexColor(val string) error {
 }
 
 // StrTimeFormat returns a validator that checks if a string parses with
-// time.Parse and the given layout, for example time.DateOnly. The message
-// shows the Go reference layout (such as 2006-01-02), so wrap it with
-// [WithMessage] when end users read the error.
+// time.Parse and layout. The error shows the Go layout (such as 2006-01-02),
+// so use [WithMessage] when end users read it.
 func StrTimeFormat(layout string) Validator[string] {
 	errFormat := fmt.Errorf("must be a time in the format %s", layout)
 	return func(val string) error {
@@ -183,11 +168,9 @@ func StrTimeFormat(layout string) Validator[string] {
 }
 
 // StrTimezone validates that a string is an IANA time zone name such as
-// "America/Chicago" or "UTC". The empty string and "Local" are rejected,
-// because time.LoadLocation maps them to UTC and to the host's zone.
-// Lookups use the host's zoneinfo; import time/tzdata to embed it. Case
-// handling follows that source: a case-insensitive filesystem (default macOS)
-// accepts "america/chicago", while Linux and time/tzdata reject it.
+// "America/Chicago". "" and "Local" are rejected even though
+// time.LoadLocation accepts them. Lookups use the host's zoneinfo unless
+// time/tzdata is imported, so case sensitivity follows the host filesystem.
 func StrTimezone(val string) error {
 	if val == "" || strings.EqualFold(val, "local") {
 		return ErrStrTimezone
@@ -199,7 +182,6 @@ func StrTimezone(val string) error {
 }
 
 // StrUUID validates that a string is a valid UUID format.
-// Uses UUIDRegex which can be modified to change validation globally.
 func StrUUID(val string) error {
 	if !UUIDRegex.MatchString(val) {
 		return ErrStrUUID
@@ -208,7 +190,6 @@ func StrUUID(val string) error {
 }
 
 // StrAlpha validates that a string contains only letters.
-// Uses AlphaRegex which can be modified to change validation globally.
 func StrAlpha(val string) error {
 	if !AlphaRegex.MatchString(val) {
 		return ErrStrAlpha
@@ -217,7 +198,6 @@ func StrAlpha(val string) error {
 }
 
 // StrAlphanumeric validates that a string contains only letters and numbers.
-// Uses AlphanumericRegex which can be modified to change validation globally.
 func StrAlphanumeric(val string) error {
 	if !AlphanumericRegex.MatchString(val) {
 		return ErrStrAlphanumeric
@@ -226,7 +206,6 @@ func StrAlphanumeric(val string) error {
 }
 
 // StrNumeric validates that a string contains only digits.
-// Uses NumericRegex which can be modified to change validation globally.
 func StrNumeric(val string) error {
 	if !NumericRegex.MatchString(val) {
 		return ErrStrNumeric
@@ -265,7 +244,6 @@ func StrHasSuffix(suffix string) Validator[string] {
 }
 
 // StrNoWhitespace validates that a string contains no whitespace.
-// Uses WhitespaceRegex which can be modified to change validation globally.
 func StrNoWhitespace(val string) error {
 	if WhitespaceRegex.MatchString(val) {
 		return ErrStrWhitespace
