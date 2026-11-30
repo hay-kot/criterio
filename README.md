@@ -384,40 +384,46 @@ Run `task bench:readme` to regenerate. The benchmarks are a separate module and 
 
 **Key takeaways:**
 
-- **Zero allocations** on valid inputs - the happy path is allocation-free
-- **~2x faster** than go-playground/validator for struct validation
-- Comparable to manual validation for simple cases, with structured error handling
-- Error paths are competitive with go-playground/validator for typical structs (User: 1077ns/453B vs 1135ns/665B)
-- Complex nested validation has more allocations due to `FieldErrors` merging, but provides richer error context with field paths
+- No allocations on valid input in any scenario.
+- 2-4x faster than go-playground/validator on valid input. The gap is smaller on invalid input, because criterio collects every failure with its field path.
+- Close to hand-written checks on valid input. Hand-written code is much faster on invalid input because it returns the first error without a field path.
 
 <!-- BENCHMARK_START -->
 
-| Benchmark | ns/op | B/op | allocs/op |
-|-----------|------:|-----:|----------:|
-| Email_Manual_Valid | 367.7 | 0 | 0 |
-| Email_Playground_Valid | 653.0 | 0 | 0 |
-| Email_Criterio_Valid | 375.4 | 0 | 0 |
-| Email_Manual_Invalid | 365.9 | 16 | 1 |
-| Email_Playground_Invalid | 696.5 | 185 | 3 |
-| Email_Criterio_Invalid | 411.2 | 56 | 2 |
-| User_Manual_Valid | 232.0 | 88 | 5 |
-| User_Playground_Valid | 873.1 | 48 | 1 |
-| User_Criterio_Valid | 412.1 | 0 | 0 |
-| User_Manual_Invalid | 19.84 | 16 | 1 |
-| User_Playground_Invalid | 1135 | 665 | 11 |
-| User_Criterio_Invalid | 1077 | 453 | 15 |
-| Order_Manual_Valid | 540.1 | 88 | 5 |
-| Order_Playground_Valid | 1949 | 235 | 5 |
-| Order_Criterio_Valid | 816.2 | 0 | 0 |
-| Order_Manual_Invalid | 23.67 | 16 | 1 |
-| Order_Playground_Invalid | 2169 | 2186 | 25 |
-| Order_Criterio_Invalid | 3268 | 2525 | 54 |
-| Slice_Manual_Valid | 4.149 | 0 | 0 |
-| Slice_Playground_Valid | 457.8 | 104 | 7 |
-| Slice_Criterio_Valid | 79.43 | 40 | 2 |
-| User_Manual_Parallel | 79.44 | 88 | 5 |
-| User_Playground_Parallel | 232.5 | 49 | 1 |
-| User_Criterio_Parallel | 92.03 | 0 | 0 |
+Measured with go1.27.4 on Apple M5 Pro, median of 6 runs.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks-dark.svg">
+    <img src="docs/benchmarks-light.svg" alt="Time per operation for criterio, go-playground/validator and manual validation">
+  </picture>
+</p>
+
+Time per operation (lower is better):
+
+| Scenario | criterio | validator | manual | criterio vs validator |
+|---|---:|---:|---:|---:|
+| Email, valid | **170 ns** | 411 ns | 163 ns | 2.4x faster |
+| Email, invalid | **279 ns** | 414 ns | 163 ns | 1.5x faster |
+| User, valid | **186 ns** | 620 ns | 105 ns | 3.3x faster |
+| User, invalid | **372 ns** | 456 ns | 7.1 ns | 1.2x faster |
+| Order, valid | **386 ns** | 1.17 µs | 264 ns | 3.0x faster |
+| Order, invalid | **988 ns** | 992 ns | 9.2 ns | 1.0x faster |
+| Slice, valid | **16.2 ns** | 288 ns | 1.7 ns | 17.8x faster |
+| User, parallel | **53.7 ns** | 213 ns | 55.0 ns | 4.0x faster |
+
+Memory per operation, as bytes / allocations:
+
+| Scenario | criterio | validator | manual |
+|---|---:|---:|---:|
+| Email, valid | **0 B / 0** | 88 B / 5 | 0 B / 0 |
+| Email, invalid | **56 B / 2** | 328 B / 12 | 16 B / 1 |
+| User, valid | **0 B / 0** | 137 B / 6 | 88 B / 5 |
+| User, invalid | **398 B / 13** | 800 B / 20 | 16 B / 1 |
+| Order, valid | **0 B / 0** | 374 B / 13 | 88 B / 5 |
+| Order, invalid | **2225 B / 42** | 2298 B / 34 | 16 B / 1 |
+| Slice, valid | **0 B / 0** | 184 B / 12 | 0 B / 0 |
+| User, parallel | **0 B / 0** | 148 B / 6 | 88 B / 5 |
 
 <!-- BENCHMARK_END -->
 
