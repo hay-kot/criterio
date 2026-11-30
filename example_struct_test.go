@@ -32,7 +32,7 @@ func (u User) Validate() error {
 		criterio.Run("name", u.Name, criterio.Required[string], criterio.StrBetween(2, 100)),
 		criterio.Run("email", u.Email, criterio.Required[string], criterio.StrEmail),
 		criterio.Run("phone", u.Phone, criterio.When(u.IsPremium, criterio.Required[string])),
-		criterio.Nest("address", u.Address.Validate()),
+		criterio.Struct("address", u.Address),
 	)
 }
 
