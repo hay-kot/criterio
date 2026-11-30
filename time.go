@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Errors returned by the time validators. Match them with errors.Is.
+// Errors returned by the time validators.
 var (
 	ErrTimeFuture = errors.New("must be in the future")
 	ErrTimePast   = errors.New("must be in the past")

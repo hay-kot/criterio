@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// Errors returned by the ordered validators. Match them with errors.Is.
+// Errors returned by the ordered validators.
 var (
 	ErrPositive = errors.New("must be positive")
 	ErrNegative = errors.New("must be negative")
@@ -19,13 +19,12 @@ type Integer interface {
 		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr
 }
 
-// SignedNumber is a constraint for signed numeric types that can be negative.
+// SignedNumber is a constraint for signed integer and float types.
 type SignedNumber interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~float32 | ~float64
 }
 
 // Min returns a validator that checks if a value is at least min.
-// Works with any ordered type (integers, floats, strings, etc.).
 func Min[T cmp.Ordered](min T) Validator[T] {
 	return func(val T) error {
 		if val < min {
@@ -36,7 +35,6 @@ func Min[T cmp.Ordered](min T) Validator[T] {
 }
 
 // Max returns a validator that checks if a value is at most max.
-// Works with any ordered type (integers, floats, strings, etc.).
 func Max[T cmp.Ordered](max T) Validator[T] {
 	return func(val T) error {
 		if val > max {
@@ -47,7 +45,6 @@ func Max[T cmp.Ordered](max T) Validator[T] {
 }
 
 // Between returns a validator that checks if a value is between low and high (inclusive).
-// Works with any ordered type (integers, floats, strings, etc.).
 func Between[T cmp.Ordered](low, high T) Validator[T] {
 	return func(val T) error {
 		if val < low || val > high {
@@ -78,7 +75,6 @@ func LessThan[T cmp.Ordered](n T) Validator[T] {
 }
 
 // Positive returns a validator that checks if a value is greater than zero.
-// Works with signed numeric types (integers and floats).
 func Positive[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val <= 0 {
@@ -89,7 +85,6 @@ func Positive[T SignedNumber]() Validator[T] {
 }
 
 // Negative returns a validator that checks if a value is less than zero.
-// Works with signed numeric types (integers and floats).
 func Negative[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val >= 0 {
@@ -100,7 +95,6 @@ func Negative[T SignedNumber]() Validator[T] {
 }
 
 // NonZero returns a validator that checks if a value is not zero.
-// Works with signed numeric types (integers and floats).
 func NonZero[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val == 0 {
@@ -111,8 +105,6 @@ func NonZero[T SignedNumber]() Validator[T] {
 }
 
 // MultipleOf returns a validator that checks if a value is divisible by n.
-// Works with integer types only.
-// Panics if n is zero.
 func MultipleOf[T Integer](n T) Validator[T] {
 	if n == 0 {
 		panic("MultipleOf: divisor cannot be zero")

@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// Errors returned by the slice validators. Match them with errors.Is.
+// Errors returned by the slice validators.
 var (
 	ErrSliceEmpty  = errors.New("must not be empty")
 	ErrSliceUnique = errors.New("must contain unique elements")
@@ -67,10 +67,7 @@ func SliceUnique[T comparable]() Validator[[]T] {
 	}
 }
 
-// SliceEach returns a validator that applies a validator to each element in a
-// slice. It checks every element and returns a FieldErrors with one indexed
-// entry per failure, so Run("tags", tags, SliceEach(v)) reports
-// "tags[1]: is required".
+// SliceEach returns a validator that checks every element in a slice.
 func SliceEach[T any](validator Validator[T]) Validator[[]T] {
 	return func(val []T) error {
 		var errs FieldErrorsBuilder

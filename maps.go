@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// Errors returned by the map validators. Match them with errors.Is.
+// ErrMapEmpty is returned by [MapNotEmpty].
 var ErrMapEmpty = errors.New("must not be empty")
 
 // MapLenMin returns a validator that checks if a map has at least min entries.
@@ -49,11 +49,7 @@ func MapNotEmpty[K comparable, V any]() Validator[map[K]V] {
 	}
 }
 
-// MapKeys returns a validator that applies a validator to each key in a map.
-// It checks every key and returns a FieldErrors with one entry per failure,
-// keyed and ordered like [ValidateMap]. The message starts with "key" so it
-// reads apart from a value failure at the same path
-// ("labels[Bad]: key must be lowercase").
+// MapKeys returns a validator that checks every key in a map.
 func MapKeys[K comparable, V any](validator Validator[K]) Validator[map[K]V] {
 	return func(val map[K]V) error {
 		return keyedErrors(mapFailures(val, func(k K, _ V) error {
@@ -65,16 +61,13 @@ func MapKeys[K comparable, V any](validator Validator[K]) Validator[map[K]V] {
 	}
 }
 
-// keyError marks a MapKeys failure. It is its own type, not fmt.Errorf, so
-// errors.Is still reaches err and the "key " prefix survives path flattening.
+// keyError is a type, not fmt.Errorf, so its prefix survives path flattening.
 type keyError struct{ err error }
 
 func (e *keyError) Error() string { return "key " + e.err.Error() }
 func (e *keyError) Unwrap() error { return e.err }
 
-// MapValues returns a validator that applies a validator to each value in a
-// map. It checks every value and returns a FieldErrors with one entry per
-// failure, keyed and ordered like [ValidateMap] ("scales[2]: must be positive").
+// MapValues returns a validator that checks every value in a map.
 func MapValues[K comparable, V any](validator Validator[V]) Validator[map[K]V] {
 	return func(val map[K]V) error {
 		return keyedErrors(mapFailures(val, func(_ K, v V) error { return validator(v) }))

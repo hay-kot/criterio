@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Errors returned by the network validators. Match them with errors.Is.
+// Errors returned by the network validators.
 var (
 	ErrNetIP       = errors.New("must be a valid IP address")
 	ErrNetIPv4     = errors.New("must be a valid IPv4 address")
@@ -18,12 +18,7 @@ var (
 	ErrNetPort     = errors.New("must be a valid port number (1-65535)")
 )
 
-// Default regex patterns used by network validators.
-// These can be modified to change validation behavior globally.
-//
-// WARNING: Modifying these affects all validations application-wide.
-// Concurrent modification is not thread-safe. If you need to customize
-// patterns, do so at program initialization before any validation occurs.
+// Patterns used by the network validators. Replace them only during init.
 var (
 	HostnameRegex = regexp.MustCompile(`^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$`)
 )
@@ -64,7 +59,6 @@ func NetCIDR(val string) error {
 }
 
 // NetHost validates that a string is a valid hostname.
-// Uses HostnameRegex which can be modified to change validation globally.
 func NetHost(val string) error {
 	if len(val) > 253 {
 		return ErrNetHostname
@@ -72,7 +66,6 @@ func NetHost(val string) error {
 	if !HostnameRegex.MatchString(val) {
 		return ErrNetHostname
 	}
-	// Check each label length
 	for _, label := range strings.Split(val, ".") {
 		if len(label) > 63 {
 			return ErrNetHostname

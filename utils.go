@@ -8,17 +8,13 @@ import (
 	"strings"
 )
 
-// Errors returned by the utility validators. Match them with errors.Is.
+// ErrRequired is returned by [Required].
 var ErrRequired = errors.New("is required")
 
 // Validator validates a value and returns an error if validation fails.
 type Validator[T any] func(val T) error
 
-// Run executes validators against the value, stopping on the first failure.
-// Returns nil if all validators pass, or a FieldErrors with the first failing
-// validator's error. When that error is itself a FieldErrors, such as the
-// indexed errors from [SliceEach], each of its entries is reported under field
-// ("tags[1]: is required"), so the result can hold more than one entry.
+// Run runs validators in order and returns the first failure under field.
 func Run[T any](field string, val T, validators ...Validator[T]) error {
 	for _, v := range validators {
 		if err := v(val); err != nil {
@@ -28,8 +24,7 @@ func Run[T any](field string, val T, validators ...Validator[T]) error {
 	return nil
 }
 
-// RunAll executes all validators against the value, collecting all failures.
-// Returns nil if all validators pass, or a FieldErrors containing all failures.
+// RunAll is like [Run] but collects every failure.
 func RunAll[T any](field string, val T, validators ...Validator[T]) error {
 	var errs FieldErrorsBuilder
 	for _, v := range validators {
@@ -43,9 +38,7 @@ func RunAll[T any](field string, val T, validators ...Validator[T]) error {
 	return errs.ToError()
 }
 
-// appendField adds a validator's error under field. Only a bare FieldErrors
-// is flattened. A wrapped one (fmt.Errorf("ctx: %w", fieldErrs)) stays a
-// single entry, so its context text is kept.
+// A wrapped FieldErrors stays one entry so its wrapping text is kept.
 func appendField(errs FieldErrorsBuilder, field string, err error) FieldErrorsBuilder {
 	if fieldErrs, ok := err.(FieldErrors); ok { //nolint:errorlint // only a bare FieldErrors is flattened, see above.
 		return appendPrefixedFieldErrors(errs, field, fieldErrs, err)
@@ -53,16 +46,14 @@ func appendField(errs FieldErrorsBuilder, field string, err error) FieldErrorsBu
 	return errs.Append(field, err)
 }
 
-// New creates a reusable validator function for a specific field.
-// Stops on the first validation failure.
+// New returns a reusable [Run] for field.
 func New[T any](field string, validators ...Validator[T]) func(val T) error {
 	return func(val T) error {
 		return Run(field, val, validators...)
 	}
 }
 
-// NewAll creates a reusable validator function for a specific field.
-// Collects all validation failures.
+// NewAll returns a reusable [RunAll] for field.
 func NewAll[T any](field string, validators ...Validator[T]) func(val T) error {
 	return func(val T) error {
 		return RunAll(field, val, validators...)
@@ -78,16 +69,7 @@ func Required[T comparable](val T) error {
 	return nil
 }
 
-// ValidateStruct combines multiple field validation results into a single error.
-// Pass the results of Run/RunAll calls for each field.
-//
-// Non-FieldErrors errors (e.g., from external libraries) are included with an
-// empty field name. For proper field context, wrap external errors with Nest
-// or use Run/RunAll.
-//
-// A FieldErrors inside a wrapped error (fmt.Errorf("ctx: %w", fieldErrs)) is
-// unwrapped and its entries are kept, but the wrapping text ("ctx: ") is
-// dropped.
+// ValidateStruct merges field results, usually from [Run], into one error.
 func ValidateStruct(validations ...error) error {
 	var errs FieldErrorsBuilder
 	for _, err := range validations {
@@ -106,11 +88,7 @@ func ValidateStruct(validations ...error) error {
 	return errs.ToError()
 }
 
-// Nest prefixes all field errors with a parent field name using dot notation.
-// Useful for nested struct validation to create paths like "address.street".
-//
-// Non-FieldErrors errors are wrapped with the field name as context. As with
-// [ValidateStruct], the text around a wrapped FieldErrors is dropped.
+// Nest prefixes the field errors in err with field ("address.street").
 func Nest(field string, err error) error {
 	if err == nil {
 		return nil
@@ -126,9 +104,7 @@ func Nest(field string, err error) error {
 	return nested
 }
 
-// When returns a validator that only runs if the condition is true.
-// If the condition is false, validation passes without running validators.
-// Panics if no validators are provided.
+// When returns a validator that runs validators only when condition is true.
 func When[T any](condition bool, validators ...Validator[T]) Validator[T] {
 	if len(validators) == 0 {
 		panic("When: at least one validator is required")
@@ -141,16 +117,12 @@ func When[T any](condition bool, validators ...Validator[T]) Validator[T] {
 	}
 }
 
-// SkipIf returns a validator that skips validation if the condition is true.
-// If the condition is true, validation passes without running validators.
-// Panics if no validators are provided.
+// SkipIf is the inverse of [When].
 func SkipIf[T any](condition bool, validators ...Validator[T]) Validator[T] {
 	return When(!condition, validators...)
 }
 
-// Or returns a validator that passes if any of the validators pass.
-// Returns the last error if all validators fail.
-// Panics if no validators are provided.
+// Or returns a validator that passes if any validator passes.
 func Or[T any](validators ...Validator[T]) Validator[T] {
 	if len(validators) == 0 {
 		panic("Or: at least one validator is required")
@@ -168,8 +140,7 @@ func Or[T any](validators ...Validator[T]) Validator[T] {
 	}
 }
 
-// Not returns a validator that inverts the result of another validator.
-// Passes if the wrapped validator fails, fails if the wrapped validator passes.
+// Not returns a validator that fails with msg when v passes.
 func Not[T any](v Validator[T], msg string) Validator[T] {
 	return func(val T) error {
 		if err := v(val); err == nil {
@@ -179,8 +150,7 @@ func Not[T any](v Validator[T], msg string) Validator[T] {
 	}
 }
 
-// ValidateSlice validates each element in a slice using the provided function.
-// Errors are prefixed with bracket notation (e.g., "items[0].name: is required").
+// ValidateSlice runs validate on each element and nests errors under field[i].
 func ValidateSlice[T any](field string, items []T, validate func(T) error) error {
 	var errs FieldErrorsBuilder
 	for i, item := range items {
@@ -191,14 +161,8 @@ func ValidateSlice[T any](field string, items []T, validate func(T) error) error
 	return errs.ToError()
 }
 
-// ValidateMap validates each value in a map using the provided function.
-// Errors are prefixed with the key in bracket notation (e.g.,
-// "meals[dinner].name: is required"). Keys are formatted with fmt.Sprint, and
-// errors are ordered by that formatted key, so the result does not depend on
-// map iteration order. The sort is lexicographic, so key 10 sorts before key 2,
-// and keys that format to the same text have no fixed order between them.
-// Keys are not escaped, so a key that contains ".", "[" or "]" gives a path
-// that reads as deeper nesting.
+// ValidateMap runs validate on each value and nests errors under field[key].
+// Errors sort by the key's fmt.Sprint text.
 func ValidateMap[M ~map[K]V, K comparable, V any](field string, m M, validate func(V) error) error {
 	var errs FieldErrorsBuilder
 	for _, f := range mapFailures(m, func(_ K, v V) error { return validate(v) }) {
@@ -212,8 +176,6 @@ type keyFailure struct {
 	err error
 }
 
-// mapFailures runs check on every entry and returns the failures sorted by
-// formatted key. It allocates only when an entry fails.
 func mapFailures[M ~map[K]V, K comparable, V any](m M, check func(K, V) error) []keyFailure {
 	var failures []keyFailure
 	for k, v := range m {
@@ -225,8 +187,6 @@ func mapFailures[M ~map[K]V, K comparable, V any](m M, check func(K, V) error) [
 	return failures
 }
 
-// appendPrefixed adds err to errs under prefix. A FieldErrors is flattened so
-// each entry keeps its own path below prefix.
 func appendPrefixed(errs FieldErrorsBuilder, prefix string, err error) FieldErrorsBuilder {
 	fieldErrs, ok := asFieldErrors(err)
 	if !ok {
@@ -235,9 +195,7 @@ func appendPrefixed(errs FieldErrorsBuilder, prefix string, err error) FieldErro
 	return appendPrefixedFieldErrors(errs, prefix, fieldErrs, err)
 }
 
-// appendPrefixedFieldErrors adds each entry of fieldErrs below prefix. An
-// empty FieldErrors is still a failure (a non-nil error), so it is kept as
-// err rather than dropped.
+// An empty FieldErrors is still a non-nil error, so it is kept, not dropped.
 func appendPrefixedFieldErrors(errs FieldErrorsBuilder, prefix string, fieldErrs FieldErrors, err error) FieldErrorsBuilder {
 	if len(fieldErrs) == 0 {
 		return errs.Append(prefix, err)
@@ -248,8 +206,6 @@ func appendPrefixedFieldErrors(errs FieldErrorsBuilder, prefix string, fieldErrs
 	return errs
 }
 
-// joinPath joins a parent path and a child path with a dot, or directly when
-// the child is an index such as "[1]".
 func joinPath(parent, child string) string {
 	switch {
 	case child == "":

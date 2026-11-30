@@ -34,7 +34,6 @@ func TestOneOf(t *testing.T) {
 	})
 
 	t.Run("large set uses map lookup", func(t *testing.T) {
-		// More than 10 elements triggers map-based lookup
 		allowed := make([]int, 20)
 		for i := range allowed {
 			allowed[i] = i
