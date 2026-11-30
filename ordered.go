@@ -6,11 +6,11 @@ import (
 	"fmt"
 )
 
-// Static error messages for ordered validators.
+// Errors returned by the ordered validators. Match them with errors.Is.
 var (
-	errPositive = errors.New("must be positive")
-	errNegative = errors.New("must be negative")
-	errNonZero  = errors.New("must not be zero")
+	ErrPositive = errors.New("must be positive")
+	ErrNegative = errors.New("must be negative")
+	ErrNonZero  = errors.New("must not be zero")
 )
 
 // Integer is a constraint for all integer types.
@@ -57,12 +57,32 @@ func Between[T cmp.Ordered](low, high T) Validator[T] {
 	}
 }
 
+// GreaterThan returns a validator that checks if a value is strictly greater than n.
+func GreaterThan[T cmp.Ordered](n T) Validator[T] {
+	return func(val T) error {
+		if !(val > n) { //nolint:staticcheck // QF1001: val <= n would let NaN pass.
+			return fmt.Errorf("must be greater than %v", n)
+		}
+		return nil
+	}
+}
+
+// LessThan returns a validator that checks if a value is strictly less than n.
+func LessThan[T cmp.Ordered](n T) Validator[T] {
+	return func(val T) error {
+		if !(val < n) { //nolint:staticcheck // QF1001: val >= n would let NaN pass.
+			return fmt.Errorf("must be less than %v", n)
+		}
+		return nil
+	}
+}
+
 // Positive returns a validator that checks if a value is greater than zero.
 // Works with signed numeric types (integers and floats).
 func Positive[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val <= 0 {
-			return errPositive
+			return ErrPositive
 		}
 		return nil
 	}
@@ -73,7 +93,7 @@ func Positive[T SignedNumber]() Validator[T] {
 func Negative[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val >= 0 {
-			return errNegative
+			return ErrNegative
 		}
 		return nil
 	}
@@ -84,7 +104,7 @@ func Negative[T SignedNumber]() Validator[T] {
 func NonZero[T SignedNumber]() Validator[T] {
 	return func(val T) error {
 		if val == 0 {
-			return errNonZero
+			return ErrNonZero
 		}
 		return nil
 	}

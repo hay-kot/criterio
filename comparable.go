@@ -2,10 +2,11 @@ package criterio
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 )
 
-// Static error messages for comparable validators.
+// Errors returned by the comparable validators. Match them with errors.Is.
 var errOneOf = errors.New("must be one of the allowed values")
 
 // OneOf returns a validator that checks if a value is one of the allowed values.
@@ -34,6 +35,24 @@ func OneOf[T comparable](allowed ...T) Validator[T] {
 	return func(val T) error {
 		if _, ok := allowedSet[val]; !ok {
 			return errOneOf
+		}
+		return nil
+	}
+}
+
+// Equal returns a validator that checks if a value equals want.
+// The error message includes want, so wrap it with [WithMessage] when want is
+// secret (for example a password confirmation) or a pointer, whose address
+// would be printed.
+func Equal[T comparable](want T) Validator[T] {
+	format := "must be %v"
+	if _, ok := any(want).(string); ok {
+		format = "must be %q"
+	}
+	errNotEqual := fmt.Errorf(format, want)
+	return func(val T) error {
+		if val != want {
+			return errNotEqual
 		}
 		return nil
 	}

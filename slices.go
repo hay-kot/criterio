@@ -5,10 +5,10 @@ import (
 	"fmt"
 )
 
-// Static error messages for slice validators.
+// Errors returned by the slice validators. Match them with errors.Is.
 var (
-	errSliceEmpty  = errors.New("must not be empty")
-	errSliceUnique = errors.New("must contain unique elements")
+	ErrSliceEmpty  = errors.New("must not be empty")
+	ErrSliceUnique = errors.New("must contain unique elements")
 )
 
 // SliceLenMin returns a validator that checks if a slice has at least min elements.
@@ -46,7 +46,7 @@ func SliceLenBetween[T any](low, high int) Validator[[]T] {
 func SliceNotEmpty[T any]() Validator[[]T] {
 	return func(val []T) error {
 		if len(val) == 0 {
-			return errSliceEmpty
+			return ErrSliceEmpty
 		}
 		return nil
 	}
@@ -58,7 +58,7 @@ func SliceUnique[T comparable]() Validator[[]T] {
 		seen := make(map[T]struct{}, len(val))
 		for _, v := range val {
 			if _, exists := seen[v]; exists {
-				return errSliceUnique
+				return ErrSliceUnique
 			}
 			seen[v] = struct{}{}
 		}

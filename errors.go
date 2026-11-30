@@ -1,6 +1,7 @@
 package criterio
 
 import (
+	"errors"
 	"strings"
 )
 
@@ -34,8 +35,8 @@ type FieldErrorsBuilder []FieldError
 // Example usage:
 //
 //	var errs criterio.FieldErrorsBuilder
-//	errs = errs.Append("name", errRequired)
-//	errs = errs.Append("duration", errPositive)
+//	errs = errs.Append("name", ErrRequired)
+//	errs = errs.Append("duration", ErrDurPositive)
 //	return errs.ToError()
 func (b FieldErrorsBuilder) Append(field string, err error) FieldErrorsBuilder {
 	return append(b, FieldError{Field: field, Err: err})
@@ -72,6 +73,34 @@ func (e FieldErrors) Error() string {
 	}
 
 	return bldr.String()
+}
+
+// Unwrap returns the error of each field, so errors.Is and errors.As match
+// any of them.
+func (e FieldErrors) Unwrap() []error {
+	errs := make([]error, len(e))
+	for i, fe := range e {
+		errs[i] = fe
+	}
+	return errs
+}
+
+// asFieldErrors finds a FieldErrors in err's Unwrap chain. It stops at a
+// WithMessage error, so a custom message is reported as one error at the
+// parent path and the field errors it replaced stay hidden.
+func asFieldErrors(err error) (FieldErrors, bool) {
+	for err != nil {
+		// A type switch, not errors.As: errors.As would look past a
+		// *messageError and find the FieldErrors it is meant to hide.
+		switch e := err.(type) { //nolint:errorlint // walks the chain by hand, see above.
+		case FieldErrors:
+			return e, true
+		case *messageError:
+			return nil, false
+		}
+		err = errors.Unwrap(err)
+	}
+	return nil, false
 }
 
 // NewFieldError creates a single FieldError.

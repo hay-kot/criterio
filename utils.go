@@ -2,11 +2,14 @@ package criterio
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 )
 
-// Static error messages for utility validators.
-var errRequired = errors.New("is required")
+// Errors returned by the utility validators. Match them with errors.Is.
+var ErrRequired = errors.New("is required")
 
 // Validator validates a value and returns an error if validation fails.
 type Validator[T any] func(val T) error
@@ -57,7 +60,7 @@ func NewAll[T any](field string, validators ...Validator[T]) func(val T) error {
 func Required[T comparable](val T) error {
 	var zero T
 	if val == zero {
-		return errRequired
+		return ErrRequired
 	}
 	return nil
 }
@@ -77,8 +80,7 @@ func ValidateStruct(validations ...error) error {
 		if errs == nil {
 			errs = make(FieldErrorsBuilder, 0, min(len(validations), 8))
 		}
-		var fieldErrs FieldErrors
-		if errors.As(err, &fieldErrs) {
+		if fieldErrs, ok := asFieldErrors(err); ok {
 			errs = append(errs, fieldErrs...)
 		} else {
 			errs = errs.Append("", err)
@@ -95,8 +97,7 @@ func Nest(field string, err error) error {
 	if err == nil {
 		return nil
 	}
-	var fieldErrs FieldErrors
-	ok := errors.As(err, &fieldErrs)
+	fieldErrs, ok := asFieldErrors(err)
 	if !ok {
 		return NewFieldErrors(field, err)
 	}
@@ -122,12 +123,7 @@ func When[T any](condition bool, validators ...Validator[T]) Validator[T] {
 		if !condition {
 			return nil
 		}
-		for _, v := range validators {
-			if err := v(val); err != nil {
-				return err
-			}
-		}
-		return nil
+		return firstError(val, validators)
 	}
 }
 
@@ -175,23 +171,54 @@ func ValidateSlice[T any](field string, items []T, validate func(T) error) error
 	var errs FieldErrorsBuilder
 	for i, item := range items {
 		if err := validate(item); err != nil {
-			if errs == nil {
-				errs = make(FieldErrorsBuilder, 0, min(len(items), 8))
-			}
-			prefix := field + "[" + strconv.Itoa(i) + "]"
-			var fieldErrs FieldErrors
-			if errors.As(err, &fieldErrs) {
-				for _, fe := range fieldErrs {
-					if fe.Field == "" {
-						errs = errs.Append(prefix, fe.Err)
-					} else {
-						errs = errs.Append(prefix+"."+fe.Field, fe.Err)
-					}
-				}
-			} else {
-				errs = errs.Append(prefix, err)
-			}
+			errs = appendPrefixed(errs, field+"["+strconv.Itoa(i)+"]", err)
 		}
 	}
 	return errs.ToError()
+}
+
+// ValidateMap validates each value in a map using the provided function.
+// Errors are prefixed with the key in bracket notation (e.g.,
+// "meals[dinner].name: is required"). Keys are formatted with fmt.Sprint, and
+// errors are ordered by that formatted key, so the result does not depend on
+// map iteration order. The sort is lexicographic, so key 10 sorts before key 2,
+// and keys that format to the same text have no fixed order between them.
+func ValidateMap[M ~map[K]V, K comparable, V any](field string, m M, validate func(V) error) error {
+	type failure struct {
+		key string
+		err error
+	}
+	var failures []failure
+	for k, v := range m {
+		if err := validate(v); err != nil {
+			failures = append(failures, failure{key: fmt.Sprint(k), err: err})
+		}
+	}
+	if len(failures) == 0 {
+		return nil
+	}
+	slices.SortFunc(failures, func(a, b failure) int { return strings.Compare(a.key, b.key) })
+
+	errs := make(FieldErrorsBuilder, 0, len(failures))
+	for _, f := range failures {
+		errs = appendPrefixed(errs, field+"["+f.key+"]", f.err)
+	}
+	return errs.ToError()
+}
+
+// appendPrefixed adds err to errs under prefix. A FieldErrors is flattened so
+// each entry keeps its own path below prefix.
+func appendPrefixed(errs FieldErrorsBuilder, prefix string, err error) FieldErrorsBuilder {
+	fieldErrs, ok := asFieldErrors(err)
+	if !ok {
+		return errs.Append(prefix, err)
+	}
+	for _, fe := range fieldErrs {
+		if fe.Field == "" {
+			errs = errs.Append(prefix, fe.Err)
+		} else {
+			errs = errs.Append(prefix+"."+fe.Field, fe.Err)
+		}
+	}
+	return errs
 }

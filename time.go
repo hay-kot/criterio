@@ -6,17 +6,17 @@ import (
 	"time"
 )
 
-// Static error messages for time validators.
+// Errors returned by the time validators. Match them with errors.Is.
 var (
-	errTimeFuture = errors.New("must be in the future")
-	errTimePast   = errors.New("must be in the past")
+	ErrTimeFuture = errors.New("must be in the future")
+	ErrTimePast   = errors.New("must be in the past")
 )
 
 // TimeFuture returns a validator that checks if a time is in the future.
 func TimeFuture() Validator[time.Time] {
 	return func(val time.Time) error {
 		if !val.After(time.Now()) {
-			return errTimeFuture
+			return ErrTimeFuture
 		}
 		return nil
 	}
@@ -26,7 +26,7 @@ func TimeFuture() Validator[time.Time] {
 func TimePast() Validator[time.Time] {
 	return func(val time.Time) error {
 		if !val.Before(time.Now()) {
-			return errTimePast
+			return ErrTimePast
 		}
 		return nil
 	}
