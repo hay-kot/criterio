@@ -37,6 +37,14 @@ func TestFieldError(t *testing.T) {
 	})
 }
 
+func TestNewFieldError(t *testing.T) {
+	underlying := errors.New("is required")
+	fe := NewFieldError("name", underlying)
+	if fe.Field != "name" || !errors.Is(fe, underlying) {
+		t.Errorf("got %+v, want field %q wrapping %v", fe, "name", underlying)
+	}
+}
+
 func TestFieldErrorsBuilder(t *testing.T) {
 	t.Run("empty builder returns nil", func(t *testing.T) {
 		var b FieldErrorsBuilder

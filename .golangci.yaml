@@ -62,10 +62,14 @@ linters:
       enable-all: true
   exclusions:
     generated: lax
+    rules:
+      # Table-driven tests repeat literal inputs on purpose; constants would hide them.
+      - path: _test\.go
+        linters:
+          - goconst
     paths:
       - third_party$
       - builtin$
-      - examples$
 issues:
   fix: true
 formatters:
@@ -74,4 +78,3 @@ formatters:
     paths:
       - third_party$
       - builtin$
-      - examples$

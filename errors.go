@@ -1,4 +1,3 @@
-// Package criterio provides utilities for marking and handling validation errors.
 package criterio
 
 import (
