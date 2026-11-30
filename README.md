@@ -22,6 +22,29 @@ Validators with no arguments come in two forms. Some are values you pass as-is, 
 
 Runnable examples live in [`example_test.go`](example_test.go) and on [pkg.go.dev](https://pkg.go.dev/github.com/hay-kot/criterio).
 
+### Type Inference
+
+`Run` needs every validator to be a `Validator[T]` for the exact type of the value. Go infers `T` from a validator's own arguments, not from the field it ends up checking, so a few cases need help:
+
+```go
+// Untyped number literals default to int. Name the type for other numeric fields.
+criterio.Run("capacity", e.Capacity, criterio.Between[int64](1, 10000)) // Capacity is int64
+criterio.Run("fee", e.Fee, criterio.Min[float64](0))                    // Fee is float64
+
+// Constructors without arguments cannot infer T.
+criterio.SliceNotEmpty[Session]()
+criterio.MapValues[string](criterio.StrMax(200)) // K given, V inferred
+
+// Named types do not match validators for their underlying type. Convert the value...
+criterio.Run("labels", []string(e.Labels), criterio.SliceEach(criterio.StrMax(30))) // type Labels []string
+criterio.Run("contact", string(e.Contact), criterio.StrEmail)                       // type Email string
+
+// ...or use a generic validator instantiated with the named type.
+criterio.Run("status", e.Status, criterio.OneOf[Status]("draft", "published"))
+```
+
+`Positive`, `Negative` and `NonZero` take signed integers and floats only. Use `Min[uint](1)` for unsigned types.
+
 ## API Overview
 
 ### Running Validators
@@ -53,6 +76,8 @@ if err := validateEmail(input); err != nil {
     // handle error
 }
 ```
+
+`NewAll` is the same, but collects every failure like `RunAll`.
 
 ### Struct Validation
 
@@ -210,6 +235,8 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 | `NonZero[T]()`       | Value != 0                 |
 | `MultipleOf(n)`      | Value divisible by n       |
 
+`Positive`, `Negative` and `NonZero` use the `SignedNumber` constraint, and `MultipleOf` uses `Integer`. The rest accept any `cmp.Ordered` type.
+
 ### Strings
 
 | Validator               | Description                         |
@@ -351,6 +378,20 @@ if err := user.Validate(); err != nil {
     }
 }
 ```
+
+### Building Errors by Hand
+
+For checks that span several fields, build the same error types yourself. `ValidateStruct` and `Nest` flatten them like any other field error.
+
+```go
+var errs criterio.FieldErrorsBuilder
+if in.Start.After(in.End) {
+    errs = errs.Append("end", errors.New("must be after start"))
+}
+return errs.ToError() // nil when nothing was appended
+```
+
+`NewFieldError(field, err)` and `NewFieldErrors(field, err)` wrap a single error.
 
 ## Customization
 
