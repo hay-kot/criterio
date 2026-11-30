@@ -71,10 +71,27 @@ func (u User) Validate() error {
             criterio.Min(0),
             criterio.Max(150),
         ),
-        criterio.Nest("address", u.Address.Validate()),
+        criterio.Struct("address", u.Address),
     )
 }
 ```
+
+### Nested Structs
+
+Types with a `Validate() error` method (`criterio.Validatable`) nest without reflection:
+
+```go
+func (in RecipeIn) Validate() error {
+    return criterio.ValidateStruct(
+        criterio.Struct("nutrition", in.Nutrition),          // nutrition.protein: ...
+        criterio.StructPtr("scalePresets", in.ScalePresets), // nil passes
+        criterio.Structs("ingredients", in.Ingredients),     // ingredients[1].name: ...
+        criterio.StructMap("mealTypes", in.MealTypes),       // mealTypes[dinner].name: ...
+    )
+}
+```
+
+`StructPtr` works with value and pointer receivers. Pair it with `Run(field, p, criterio.Required[*T])` when the pointer is required. `Structs` and `StructMap` accept named slice and map types, report every failing element, and order map keys like `ValidateMap`. `Nest(field, err)` remains for errors that do not come from a `Validate` method.
 
 ### Conditional Validation
 

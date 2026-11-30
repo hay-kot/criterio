@@ -97,7 +97,7 @@ func ValidateStruct(validations ...error) error {
 		if errs == nil {
 			errs = make(FieldErrorsBuilder, 0, min(len(validations), 8))
 		}
-		if fieldErrs, ok := asFieldErrors(err); ok {
+		if fieldErrs, ok := asFieldErrors(err); ok && len(fieldErrs) > 0 {
 			errs = append(errs, fieldErrs...)
 		} else {
 			errs = errs.Append("", err)
@@ -116,7 +116,7 @@ func Nest(field string, err error) error {
 		return nil
 	}
 	fieldErrs, ok := asFieldErrors(err)
-	if !ok {
+	if !ok || len(fieldErrs) == 0 {
 		return NewFieldErrors(field, err)
 	}
 	nested := make(FieldErrors, len(fieldErrs))
