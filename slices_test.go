@@ -1,9 +1,6 @@
 package criterio
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestSliceLenMin(t *testing.T) {
 	tests := []struct {
@@ -145,8 +142,8 @@ func TestSliceEach(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error, got nil")
 		}
-		if !strings.Contains(err.Error(), "element 1") {
-			t.Errorf("expected error to mention element index, got: %v", err)
+		if err.Error() != "[1]: must be at least 0" {
+			t.Errorf("got %q", err.Error())
 		}
 	})
 

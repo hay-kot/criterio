@@ -15,11 +15,14 @@ var ErrRequired = errors.New("is required")
 type Validator[T any] func(val T) error
 
 // Run executes validators against the value, stopping on the first failure.
-// Returns nil if all validators pass, or a FieldErrors with the first failure.
+// Returns nil if all validators pass, or a FieldErrors with the first failing
+// validator's error. When that error is itself a FieldErrors, such as the
+// indexed errors from [SliceEach], each of its entries is reported under field
+// ("tags[1]: is required"), so the result can hold more than one entry.
 func Run[T any](field string, val T, validators ...Validator[T]) error {
 	for _, v := range validators {
 		if err := v(val); err != nil {
-			return NewFieldErrors(field, err)
+			return appendField(nil, field, err).ToError()
 		}
 	}
 	return nil
@@ -34,10 +37,20 @@ func RunAll[T any](field string, val T, validators ...Validator[T]) error {
 			if errs == nil {
 				errs = make(FieldErrorsBuilder, 0, min(len(validators), 8))
 			}
-			errs = errs.Append(field, err)
+			errs = appendField(errs, field, err)
 		}
 	}
 	return errs.ToError()
+}
+
+// appendField adds a validator's error under field. Only a bare FieldErrors
+// is flattened. A wrapped one (fmt.Errorf("ctx: %w", fieldErrs)) stays a
+// single entry, so its context text is kept.
+func appendField(errs FieldErrorsBuilder, field string, err error) FieldErrorsBuilder {
+	if fieldErrs, ok := err.(FieldErrors); ok { //nolint:errorlint // only a bare FieldErrors is flattened, see above.
+		return appendPrefixedFieldErrors(errs, field, fieldErrs, err)
+	}
+	return errs.Append(field, err)
 }
 
 // New creates a reusable validator function for a specific field.
@@ -71,6 +84,10 @@ func Required[T comparable](val T) error {
 // Non-FieldErrors errors (e.g., from external libraries) are included with an
 // empty field name. For proper field context, wrap external errors with Nest
 // or use Run/RunAll.
+//
+// A FieldErrors inside a wrapped error (fmt.Errorf("ctx: %w", fieldErrs)) is
+// unwrapped and its entries are kept, but the wrapping text ("ctx: ") is
+// dropped.
 func ValidateStruct(validations ...error) error {
 	var errs FieldErrorsBuilder
 	for _, err := range validations {
@@ -92,7 +109,8 @@ func ValidateStruct(validations ...error) error {
 // Nest prefixes all field errors with a parent field name using dot notation.
 // Useful for nested struct validation to create paths like "address.street".
 //
-// Non-FieldErrors errors are wrapped with the field name as context.
+// Non-FieldErrors errors are wrapped with the field name as context. As with
+// [ValidateStruct], the text around a wrapped FieldErrors is dropped.
 func Nest(field string, err error) error {
 	if err == nil {
 		return nil
@@ -103,11 +121,7 @@ func Nest(field string, err error) error {
 	}
 	nested := make(FieldErrors, len(fieldErrs))
 	for i, fe := range fieldErrs {
-		if fe.Field == "" {
-			nested[i] = FieldError{Field: field, Err: fe.Err}
-		} else {
-			nested[i] = FieldError{Field: field + "." + fe.Field, Err: fe.Err}
-		}
+		nested[i] = FieldError{Field: joinPath(field, fe.Field), Err: fe.Err}
 	}
 	return nested
 }
@@ -183,27 +197,32 @@ func ValidateSlice[T any](field string, items []T, validate func(T) error) error
 // errors are ordered by that formatted key, so the result does not depend on
 // map iteration order. The sort is lexicographic, so key 10 sorts before key 2,
 // and keys that format to the same text have no fixed order between them.
+// Keys are not escaped, so a key that contains ".", "[" or "]" gives a path
+// that reads as deeper nesting.
 func ValidateMap[M ~map[K]V, K comparable, V any](field string, m M, validate func(V) error) error {
-	type failure struct {
-		key string
-		err error
-	}
-	var failures []failure
-	for k, v := range m {
-		if err := validate(v); err != nil {
-			failures = append(failures, failure{key: fmt.Sprint(k), err: err})
-		}
-	}
-	if len(failures) == 0 {
-		return nil
-	}
-	slices.SortFunc(failures, func(a, b failure) int { return strings.Compare(a.key, b.key) })
-
-	errs := make(FieldErrorsBuilder, 0, len(failures))
-	for _, f := range failures {
+	var errs FieldErrorsBuilder
+	for _, f := range mapFailures(m, func(_ K, v V) error { return validate(v) }) {
 		errs = appendPrefixed(errs, field+"["+f.key+"]", f.err)
 	}
 	return errs.ToError()
+}
+
+type keyFailure struct {
+	key string
+	err error
+}
+
+// mapFailures runs check on every entry and returns the failures sorted by
+// formatted key. It allocates only when an entry fails.
+func mapFailures[M ~map[K]V, K comparable, V any](m M, check func(K, V) error) []keyFailure {
+	var failures []keyFailure
+	for k, v := range m {
+		if err := check(k, v); err != nil {
+			failures = append(failures, keyFailure{key: fmt.Sprint(k), err: err})
+		}
+	}
+	slices.SortFunc(failures, func(a, b keyFailure) int { return strings.Compare(a.key, b.key) })
+	return failures
 }
 
 // appendPrefixed adds err to errs under prefix. A FieldErrors is flattened so
@@ -213,12 +232,40 @@ func appendPrefixed(errs FieldErrorsBuilder, prefix string, err error) FieldErro
 	if !ok {
 		return errs.Append(prefix, err)
 	}
+	return appendPrefixedFieldErrors(errs, prefix, fieldErrs, err)
+}
+
+// appendPrefixedFieldErrors adds each entry of fieldErrs below prefix. An
+// empty FieldErrors is still a failure (a non-nil error), so it is kept as
+// err rather than dropped.
+func appendPrefixedFieldErrors(errs FieldErrorsBuilder, prefix string, fieldErrs FieldErrors, err error) FieldErrorsBuilder {
+	if len(fieldErrs) == 0 {
+		return errs.Append(prefix, err)
+	}
 	for _, fe := range fieldErrs {
-		if fe.Field == "" {
-			errs = errs.Append(prefix, fe.Err)
-		} else {
-			errs = errs.Append(prefix+"."+fe.Field, fe.Err)
-		}
+		errs = errs.Append(joinPath(prefix, fe.Field), fe.Err)
 	}
 	return errs
+}
+
+// joinPath joins a parent path and a child path with a dot, or directly when
+// the child is an index such as "[1]".
+func joinPath(parent, child string) string {
+	switch {
+	case child == "":
+		return parent
+	case parent == "":
+		return child
+	case child[0] == '[':
+		return parent + child
+	default:
+		return parent + "." + child
+	}
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

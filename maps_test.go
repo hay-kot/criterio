@@ -1,9 +1,6 @@
 package criterio
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestMapLenMin(t *testing.T) {
 	tests := []struct {
@@ -115,8 +112,8 @@ func TestMapKeys(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error, got nil")
 		}
-		if !strings.Contains(err.Error(), "key") {
-			t.Errorf("expected error to mention key, got: %v", err)
+		if err.Error() != "[ab]: key must be at least 3 characters" {
+			t.Errorf("got %q", err.Error())
 		}
 	})
 
@@ -144,8 +141,8 @@ func TestMapValues(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error, got nil")
 		}
-		if !strings.Contains(err.Error(), "value at key") {
-			t.Errorf("expected error to mention value at key, got: %v", err)
+		if err.Error() != "[b]: must be at least 0" {
+			t.Errorf("got %q", err.Error())
 		}
 	})
 

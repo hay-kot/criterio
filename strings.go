@@ -59,7 +59,7 @@ func StrNotEmpty(val string) error {
 func StrMin(min int) Validator[string] {
 	return func(val string) error {
 		if utf8.RuneCountInString(val) < min {
-			return fmt.Errorf("must be at least %d characters", min)
+			return fmt.Errorf("must be at least %d %s", min, plural(min, "character", "characters"))
 		}
 		return nil
 	}
@@ -69,7 +69,7 @@ func StrMin(min int) Validator[string] {
 func StrMax(max int) Validator[string] {
 	return func(val string) error {
 		if utf8.RuneCountInString(val) > max {
-			return fmt.Errorf("must be no more than %d characters", max)
+			return fmt.Errorf("must be no more than %d %s", max, plural(max, "character", "characters"))
 		}
 		return nil
 	}
@@ -108,18 +108,20 @@ func StrEmail(val string) error {
 
 // StrOneOf returns a validator that checks if a string is one of the allowed values.
 // Automatically uses slice iteration for small sets (≤10) and map lookup for larger sets.
+// The error lists the allowed values for sets of at most 10, like [OneOf].
 // Panics if no allowed values are provided.
 func StrOneOf(allowed ...string) Validator[string] {
 	if len(allowed) == 0 {
 		panic("StrOneOf: at least one allowed value is required")
 	}
+	errNotAllowed := errNotOneOf(allowed)
 	// Use slice iteration for small sets (faster due to cache locality)
 	if len(allowed) <= 10 {
 		return func(val string) error {
 			if slices.Contains(allowed, val) {
 				return nil
 			}
-			return fmt.Errorf("must be one of: %s", strings.Join(allowed, ", "))
+			return errNotAllowed
 		}
 	}
 
@@ -130,7 +132,7 @@ func StrOneOf(allowed ...string) Validator[string] {
 	}
 	return func(val string) error {
 		if _, ok := allowedSet[val]; !ok {
-			return fmt.Errorf("must be one of: %s", strings.Join(allowed, ", "))
+			return errNotAllowed
 		}
 		return nil
 	}

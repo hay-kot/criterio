@@ -3,6 +3,7 @@ package criterio
 import (
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 // Errors returned by the slice validators. Match them with errors.Is.
@@ -15,7 +16,7 @@ var (
 func SliceLenMin[T any](min int) Validator[[]T] {
 	return func(val []T) error {
 		if len(val) < min {
-			return fmt.Errorf("must have at least %d elements", min)
+			return fmt.Errorf("must have at least %d %s", min, plural(min, "element", "elements"))
 		}
 		return nil
 	}
@@ -25,7 +26,7 @@ func SliceLenMin[T any](min int) Validator[[]T] {
 func SliceLenMax[T any](max int) Validator[[]T] {
 	return func(val []T) error {
 		if len(val) > max {
-			return fmt.Errorf("must have at most %d elements", max)
+			return fmt.Errorf("must have at most %d %s", max, plural(max, "element", "elements"))
 		}
 		return nil
 	}
@@ -66,14 +67,18 @@ func SliceUnique[T comparable]() Validator[[]T] {
 	}
 }
 
-// SliceEach returns a validator that applies a validator to each element in a slice.
+// SliceEach returns a validator that applies a validator to each element in a
+// slice. It checks every element and returns a FieldErrors with one indexed
+// entry per failure, so Run("tags", tags, SliceEach(v)) reports
+// "tags[1]: is required".
 func SliceEach[T any](validator Validator[T]) Validator[[]T] {
 	return func(val []T) error {
+		var errs FieldErrorsBuilder
 		for i, v := range val {
 			if err := validator(v); err != nil {
-				return fmt.Errorf("element %d: %w", i, err)
+				errs = appendPrefixed(errs, "["+strconv.Itoa(i)+"]", err)
 			}
 		}
-		return nil
+		return errs.ToError()
 	}
 }
