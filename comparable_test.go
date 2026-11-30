@@ -58,3 +58,15 @@ func TestOneOf(t *testing.T) {
 		OneOf[string]()
 	})
 }
+
+func TestEqual(t *testing.T) {
+	if err := Equal(true)(true); err != nil {
+		t.Errorf("expected nil, got %v", err)
+	}
+	if err := Equal(true)(false); err == nil || err.Error() != "must be true" {
+		t.Errorf("got %v", err)
+	}
+	if err := Equal("x")("y"); err == nil || err.Error() != `must be "x"` {
+		t.Errorf("got %v", err)
+	}
+}

@@ -118,3 +118,16 @@ func TestNewFieldErrors(t *testing.T) {
 		t.Errorf("unexpected error: %+v", errs[0])
 	}
 }
+
+func TestFieldErrorsUnwrap(t *testing.T) {
+	err := ValidateStruct(
+		Run("name", "", Required[string]),
+		Run("email", "x", StrEmail),
+	)
+	if !errors.Is(err, ErrRequired) || !errors.Is(err, ErrStrEmail) {
+		t.Errorf("errors.Is should match each field's error, got %v", err)
+	}
+	if errors.Is(err, ErrStrUUID) {
+		t.Error("errors.Is matched an error that is not present")
+	}
+}

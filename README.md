@@ -86,6 +86,37 @@ criterio.When(u.IsPremium, criterio.Required[string])
 criterio.SkipIf(u.IsGuest, criterio.StrEmail)
 ```
 
+### Optional Values
+
+```go
+// Pointer fields: nil passes, otherwise the value is checked
+criterio.Run("nickname", u.Nickname, criterio.Optional(criterio.StrBetween(2, 30)))
+
+// Required pointer: reject nil first
+criterio.Run("timezone", u.Timezone,
+    criterio.Required[*string],
+    criterio.Optional(criterio.StrTimezone),
+)
+
+// Value fields: the zero value passes, otherwise the value is checked
+criterio.Run("website", u.Website, criterio.OmitZero(criterio.StrHTTPURL))
+```
+
+### Custom Messages
+
+```go
+criterio.Run("ageRange", in.AgeRange,
+    criterio.WithMessage(criterio.StrMatches(ageRangeRe), "must be an age range such as 19-30 or 51+"),
+)
+
+// Equal prints the expected value, so hide it for secrets
+criterio.Run("passwordConfirm", in.PasswordConfirm,
+    criterio.WithMessage(criterio.Equal(in.Password), "must match password"),
+)
+```
+
+The original error stays reachable with `errors.Is` and `errors.As`.
+
 ### Slice Validation
 
 ```go
@@ -105,6 +136,15 @@ criterio.ValidateSlice("emails", emails, criterio.StrEmail)
 // Error: "emails[1]: must be a valid email address"
 ```
 
+### Map Validation
+
+```go
+criterio.ValidateMap("mealTypes", settings.MealTypes, MealTypeConfig.Validate)
+// Error: "mealTypes[dinner].name: is required"
+```
+
+Errors are sorted by key, so the output does not depend on map iteration order.
+
 ### Combinators
 
 ```go
@@ -123,6 +163,11 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 | ------------------------------ | ----------------------- |
 | `Required[T comparable]`       | Value is non-zero       |
 | `OneOf[T comparable](vals...)` | Value is in allowed set |
+| `Equal(want)`                  | Value equals want       |
+| `Valid[T]`                     | `T.IsValid()` is true   |
+| `Optional(vs...)`              | Nil pointer passes, otherwise runs vs on the value |
+| `OmitZero(vs...)`              | Zero value passes, otherwise runs vs |
+| `WithMessage(v, msg)`          | Replaces v's error message |
 
 ### Numeric (ordered types)
 
@@ -131,6 +176,8 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 | `Min(n)`             | Value >= n                 |
 | `Max(n)`             | Value <= n                 |
 | `Between(low, high)` | Value in range [low, high] |
+| `GreaterThan(n)`     | Value > n                  |
+| `LessThan(n)`        | Value < n                  |
 | `Positive[T]()`      | Value > 0                  |
 | `Negative[T]()`      | Value < 0                  |
 | `NonZero[T]()`       | Value != 0                 |
@@ -147,6 +194,10 @@ criterio.Not(criterio.StrNumeric, "cannot be all numbers")
 | `StrMatches(re)`        | Matches regex pattern               |
 | `StrEmail`              | Valid email format                  |
 | `StrURL`                | Valid URL with scheme and host      |
+| `StrHTTPURL`            | Valid http or https URL with host   |
+| `StrHexColor`           | `#` plus 3, 4, 6 or 8 hex digits    |
+| `StrTimeFormat(layout)` | Parses with `time.Parse(layout)`    |
+| `StrTimezone`           | IANA time zone name                 |
 | `StrUUID`               | Valid UUID format                   |
 | `StrAlpha`              | Letters only                        |
 | `StrAlphanumeric`       | Letters and numbers only            |
@@ -251,6 +302,16 @@ addresses[0].street: is required
 emails[1]: must be a valid email address
 ```
 
+### Matching Errors
+
+Validators with a fixed message return exported errors such as `criterio.ErrRequired` and `criterio.ErrStrEmail`. They stay matchable through `FieldError`, `FieldErrors` and `WithMessage`:
+
+```go
+if errors.Is(err, criterio.ErrRequired) {
+    // ...
+}
+```
+
 ### Accessing Individual Errors
 
 ```go
@@ -276,6 +337,7 @@ var (
     AlphanumericRegex *regexp.Regexp
     NumericRegex      *regexp.Regexp
     WhitespaceRegex   *regexp.Regexp
+    HexColorRegex     *regexp.Regexp
 )
 ```
 

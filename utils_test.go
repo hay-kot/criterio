@@ -680,3 +680,47 @@ func TestValidateSlice(t *testing.T) {
 		}
 	})
 }
+
+type mealConfig struct{ Name string }
+
+func (m mealConfig) Validate() error {
+	return Run("name", m.Name, Required[string])
+}
+
+func TestValidateMap(t *testing.T) {
+	t.Run("nil and valid maps pass", func(t *testing.T) {
+		if err := ValidateMap("meals", map[string]mealConfig(nil), mealConfig.Validate); err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+		if err := ValidateMap("meals", map[string]mealConfig{"a": {Name: "x"}}, mealConfig.Validate); err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+	})
+
+	t.Run("nested paths in sorted key order", func(t *testing.T) {
+		m := map[string]mealConfig{"lunch": {}, "breakfast": {Name: "ok"}, "dinner": {}, "brunch": {}}
+		want := "validation failed: meals[brunch].name: is required; meals[dinner].name: is required; meals[lunch].name: is required"
+		for range 20 {
+			err := ValidateMap("meals", m, mealConfig.Validate)
+			if err == nil || err.Error() != want {
+				t.Fatalf("got %v, want %q", err, want)
+			}
+		}
+	})
+
+	t.Run("plain errors and named map types", func(t *testing.T) {
+		type scales map[int]float64
+		err := ValidateMap("scales", scales{2: -1, 1: 3}, Positive[float64]())
+		if err == nil || err.Error() != "scales[2]: must be positive" {
+			t.Errorf("got %v", err)
+		}
+	})
+}
+
+func TestValidateMapUnnamedFieldErrors(t *testing.T) {
+	validate := func(string) error { return NewFieldErrors("", ErrRequired) }
+	err := ValidateMap("tags", map[string]string{"a": ""}, validate)
+	if err == nil || err.Error() != "tags[a]: is required" {
+		t.Errorf("got %v", err)
+	}
+}

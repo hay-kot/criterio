@@ -1,6 +1,7 @@
 package criterio
 
 import (
+	"math"
 	"testing"
 )
 
@@ -193,4 +194,43 @@ func TestMultipleOf(t *testing.T) {
 		}()
 		MultipleOf(0)
 	})
+}
+
+func TestGreaterThan(t *testing.T) {
+	v := GreaterThan(0.0)
+	for _, tt := range []struct {
+		val     float64
+		wantErr bool
+	}{{0.1, false}, {0, true}, {-1, true}} {
+		if err := v(tt.val); (err != nil) != tt.wantErr {
+			t.Errorf("GreaterThan(0)(%v) = %v, wantErr %v", tt.val, err, tt.wantErr)
+		}
+	}
+	if err := v(0); err.Error() != "must be greater than 0" {
+		t.Errorf("got %q", err.Error())
+	}
+}
+
+func TestLessThan(t *testing.T) {
+	v := LessThan(10)
+	for _, tt := range []struct {
+		val     int
+		wantErr bool
+	}{{9, false}, {10, true}, {11, true}} {
+		if err := v(tt.val); (err != nil) != tt.wantErr {
+			t.Errorf("LessThan(10)(%v) = %v, wantErr %v", tt.val, err, tt.wantErr)
+		}
+	}
+	if err := v(10); err.Error() != "must be less than 10" {
+		t.Errorf("got %q", err.Error())
+	}
+}
+
+func TestExclusiveBoundsRejectNaN(t *testing.T) {
+	if err := GreaterThan(0.0)(math.NaN()); err == nil {
+		t.Error("GreaterThan should reject NaN")
+	}
+	if err := LessThan(10.0)(math.NaN()); err == nil {
+		t.Error("LessThan should reject NaN")
+	}
 }

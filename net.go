@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// Static error messages for network validators.
+// Errors returned by the network validators. Match them with errors.Is.
 var (
-	errNetIP       = errors.New("must be a valid IP address")
-	errNetIPv4     = errors.New("must be a valid IPv4 address")
-	errNetIPv6     = errors.New("must be a valid IPv6 address")
-	errNetCIDR     = errors.New("must be valid CIDR notation")
-	errNetHostname = errors.New("must be a valid hostname")
-	errNetPort     = errors.New("must be a valid port number (1-65535)")
+	ErrNetIP       = errors.New("must be a valid IP address")
+	ErrNetIPv4     = errors.New("must be a valid IPv4 address")
+	ErrNetIPv6     = errors.New("must be a valid IPv6 address")
+	ErrNetCIDR     = errors.New("must be valid CIDR notation")
+	ErrNetHostname = errors.New("must be a valid hostname")
+	ErrNetPort     = errors.New("must be a valid port number (1-65535)")
 )
 
 // Default regex patterns used by network validators.
@@ -31,7 +31,7 @@ var (
 // NetIP validates that a string is a valid IP address (IPv4 or IPv6).
 func NetIP(val string) error {
 	if net.ParseIP(val) == nil {
-		return errNetIP
+		return ErrNetIP
 	}
 	return nil
 }
@@ -40,7 +40,7 @@ func NetIP(val string) error {
 func NetIPv4(val string) error {
 	ip := net.ParseIP(val)
 	if ip == nil || ip.To4() == nil {
-		return errNetIPv4
+		return ErrNetIPv4
 	}
 	return nil
 }
@@ -49,7 +49,7 @@ func NetIPv4(val string) error {
 func NetIPv6(val string) error {
 	ip := net.ParseIP(val)
 	if ip == nil || ip.To4() != nil {
-		return errNetIPv6
+		return ErrNetIPv6
 	}
 	return nil
 }
@@ -58,7 +58,7 @@ func NetIPv6(val string) error {
 func NetCIDR(val string) error {
 	_, _, err := net.ParseCIDR(val)
 	if err != nil {
-		return errNetCIDR
+		return ErrNetCIDR
 	}
 	return nil
 }
@@ -67,15 +67,15 @@ func NetCIDR(val string) error {
 // Uses HostnameRegex which can be modified to change validation globally.
 func NetHost(val string) error {
 	if len(val) > 253 {
-		return errNetHostname
+		return ErrNetHostname
 	}
 	if !HostnameRegex.MatchString(val) {
-		return errNetHostname
+		return ErrNetHostname
 	}
 	// Check each label length
 	for _, label := range strings.Split(val, ".") {
 		if len(label) > 63 {
-			return errNetHostname
+			return ErrNetHostname
 		}
 	}
 	return nil
@@ -84,7 +84,7 @@ func NetHost(val string) error {
 // NetPort validates that an integer is a valid port number (1-65535).
 func NetPort(val int) error {
 	if val < 1 || val > 65535 {
-		return errNetPort
+		return ErrNetPort
 	}
 	return nil
 }
@@ -93,7 +93,7 @@ func NetPort(val int) error {
 func NetPortStr(val string) error {
 	port, err := strconv.Atoi(val)
 	if err != nil || port < 1 || port > 65535 {
-		return errNetPort
+		return ErrNetPort
 	}
 	return nil
 }
