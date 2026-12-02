@@ -2,6 +2,7 @@ package criterio
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -134,6 +135,28 @@ func TestStrEmail(t *testing.T) {
 		{"missing local part", "@example.com", true},
 		{"spaces", "test @example.com", true},
 		{"invalid TLD", "test@example", true},
+		{"apostrophe", "o'brien@example.com", false},
+		{"unicode local part", "jöhn@example.com", false},
+		{"unicode domain", "user@münchen.de", false},
+		{"punycode TLD", "user@example.xn--p1ai", false},
+		{"multi-label domain", "first+tag@example.co.uk", false},
+		{"empty", "", true},
+		{"display name", "Name <a@example.com>", true},
+		{"leading space", " a@example.com", true},
+		{"single-label host", "a@localhost", true},
+		{"IP literal", "a@[127.0.0.1]", true},
+		{"numeric TLD", "a@127.0.0.1", true},
+		{"one-letter TLD", "a@example.c", true},
+		{"leading hyphen label", "a@-example.com", true},
+		{"trailing hyphen label", "a@example-.com", true},
+		{"empty label", "a@example..com", true},
+		{"trailing dot", "a@example.com.", true},
+		{"leading dot local", ".a@example.com", true},
+		{"double dot local", "a..b@example.com", true},
+		{"trailing dot local", "a.@example.com", true},
+		{"two @", "a@b@example.com", true},
+		{"local part over 64", strings.Repeat("a", 65) + "@example.com", true},
+		{"label over 63", "a@" + strings.Repeat("b", 64) + ".com", true},
 	}
 
 	for _, tt := range tests {
@@ -439,5 +462,12 @@ func TestStrUppercase(t *testing.T) {
 				t.Errorf("StrUppercase()(%q) error = %v, wantErr %v", tt.value, err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestStrEmailNoAllocs(t *testing.T) {
+	allocs := testing.AllocsPerRun(100, func() { _ = StrEmail("jöhn.doe+tag@münchen.example.de") })
+	if allocs != 0 {
+		t.Errorf("StrEmail allocated %v times on a valid address", allocs)
 	}
 }
