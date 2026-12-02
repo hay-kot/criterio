@@ -1,7 +1,6 @@
 package criterio
 
 import (
-	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -463,18 +462,6 @@ func TestStrUppercase(t *testing.T) {
 				t.Errorf("StrUppercase()(%q) error = %v, wantErr %v", tt.value, err, tt.wantErr)
 			}
 		})
-	}
-}
-
-func TestStrEmailRegexOverride(t *testing.T) {
-	t.Cleanup(func() { EmailRegex = nil })
-	EmailRegex = regexp.MustCompile(`^[a-z]+@corp\.example$`)
-
-	if err := StrEmail("alice@corp.example"); err != nil {
-		t.Errorf("override pattern match: got %v", err)
-	}
-	if err := StrEmail("alice@example.com"); !errors.Is(err, ErrStrEmail) {
-		t.Errorf("override pattern miss: got %v, want ErrStrEmail", err)
 	}
 }
 

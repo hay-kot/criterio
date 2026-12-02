@@ -30,9 +30,6 @@ var (
 	ErrStrUppercase    = errors.New("must be uppercase")
 )
 
-// EmailRegex, when set, replaces the built-in check in [StrEmail]. Set it only during init.
-var EmailRegex *regexp.Regexp
-
 // Patterns used by the string validators. Replace them only during init.
 var (
 	UUIDRegex         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -94,13 +91,6 @@ func StrMatches(re *regexp.Regexp) Validator[string] {
 
 // StrEmail validates that a string is a valid email address.
 func StrEmail(val string) error {
-	if EmailRegex != nil {
-		if !EmailRegex.MatchString(val) {
-			return ErrStrEmail
-		}
-		return nil
-	}
-
 	at := strings.LastIndexByte(val, '@')
 	if at < 0 || !emailLocalPart(val[:at]) || !emailDomain(val[at+1:]) {
 		return ErrStrEmail

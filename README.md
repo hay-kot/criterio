@@ -395,13 +395,12 @@ return errs.ToError() // nil when nothing was appended
 
 ## Customization
 
-`StrEmail` accepts a dot-atom local part and a host of two or more labels, with UTF-8 letters in both. Set `EmailRegex` to use a pattern instead.
+`StrEmail` accepts a dot-atom local part and a host of two or more labels, with UTF-8 letters in both. It has no pattern to override; wrap it in your own `Validator[string]` to narrow the accepted set.
 
 The other string validators use exported regex patterns that can be modified globally:
 
 ```go
 var (
-    EmailRegex        *regexp.Regexp // nil: StrEmail uses its built-in check
     UUIDRegex         *regexp.Regexp
     AlphaRegex        *regexp.Regexp
     AlphanumericRegex *regexp.Regexp
@@ -415,7 +414,7 @@ Override in an init function to change validation behavior:
 
 ```go
 func init() {
-    criterio.EmailRegex = regexp.MustCompile(`your-pattern`)
+    criterio.HexColorRegex = regexp.MustCompile(`your-pattern`)
 }
 ```
 
