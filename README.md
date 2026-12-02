@@ -395,11 +395,13 @@ return errs.ToError() // nil when nothing was appended
 
 ## Customization
 
-String validators use exported regex patterns that can be modified globally:
+`StrEmail` accepts a dot-atom local part and a host of two or more labels, with UTF-8 letters in both. Set `EmailRegex` to use a pattern instead.
+
+The other string validators use exported regex patterns that can be modified globally:
 
 ```go
 var (
-    EmailRegex        *regexp.Regexp
+    EmailRegex        *regexp.Regexp // nil: StrEmail uses its built-in check
     UUIDRegex         *regexp.Regexp
     AlphaRegex        *regexp.Regexp
     AlphanumericRegex *regexp.Regexp

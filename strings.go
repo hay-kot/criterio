@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -29,9 +30,11 @@ var (
 	ErrStrUppercase    = errors.New("must be uppercase")
 )
 
+// EmailRegex, when set, replaces the built-in check in [StrEmail]. Set it only during init.
+var EmailRegex *regexp.Regexp
+
 // Patterns used by the string validators. Replace them only during init.
 var (
-	EmailRegex        = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	UUIDRegex         = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	AlphaRegex        = regexp.MustCompile(`^[a-zA-Z]+$`)
 	AlphanumericRegex = regexp.MustCompile(`^[a-zA-Z0-9]+$`)
@@ -91,10 +94,107 @@ func StrMatches(re *regexp.Regexp) Validator[string] {
 
 // StrEmail validates that a string is a valid email address.
 func StrEmail(val string) error {
-	if !EmailRegex.MatchString(val) {
+	if EmailRegex != nil {
+		if !EmailRegex.MatchString(val) {
+			return ErrStrEmail
+		}
+		return nil
+	}
+
+	at := strings.LastIndexByte(val, '@')
+	if at < 0 || !emailLocalPart(val[:at]) || !emailDomain(val[at+1:]) {
 		return ErrStrEmail
 	}
 	return nil
+}
+
+// emailLocalPart accepts an RFC 5322 dot-atom with the UTF-8 letters and
+// digits RFC 6531 allows. Quoted local parts are rejected on purpose: forms
+// almost never mean to accept them.
+func emailLocalPart(s string) bool {
+	if s == "" || len(s) > 64 || s[0] == '.' || s[len(s)-1] == '.' {
+		return false
+	}
+	prev := rune(0)
+	for _, r := range s {
+		switch {
+		case r == '.':
+			if prev == '.' {
+				return false
+			}
+		case r < utf8.RuneSelf:
+			if !isASCIIAlnum(byte(r)) && !strings.ContainsRune("!#$%&'*+/=?^_`{|}~-", r) {
+				return false
+			}
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r):
+			return false
+		}
+		prev = r
+	}
+	return true
+}
+
+// emailDomain accepts a host name of two or more labels, in ASCII or UTF-8.
+// It rejects single-label hosts such as localhost, IP literals, and a top
+// label of only digits.
+func emailDomain(s string) bool {
+	if len(s) > 253 {
+		return false
+	}
+	labels := 0
+	for s != "" {
+		label := s
+		if i := strings.IndexByte(s, '.'); i >= 0 {
+			label, s = s[:i], s[i+1:]
+			if s == "" {
+				return false
+			}
+		} else {
+			s = ""
+		}
+		if !emailDomainLabel(label) {
+			return false
+		}
+		labels++
+		if s == "" && (utf8.RuneCountInString(label) < 2 || allDigits(label)) {
+			return false
+		}
+	}
+	return labels >= 2
+}
+
+func emailDomainLabel(label string) bool {
+	if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+		return false
+	}
+	for _, r := range label {
+		if r == '-' {
+			continue
+		}
+		if r < utf8.RuneSelf {
+			if !isASCIIAlnum(byte(r)) {
+				return false
+			}
+			continue
+		}
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) {
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIIAlnum(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+}
+
+func allDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // StrOneOf is [OneOf] for strings.
